@@ -8,7 +8,8 @@ const MONTHS_AR = ['يناير','فبراير','مارس','أبريل','مايو
 const DAYS_AR = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 const MK = 'bibleplan.marks.v1';
 
-const state = { plan:null, manifest:null, books:new Map(), meta:new Map() };
+const state = { plan:null, manifest:null, books:new Map(), meta:new Map(), taranim:null, agpeya:null };
+const FK='taranim.fs';
 const $app = document.getElementById('app');
 
 /* ============ أدوات ============ */
@@ -43,6 +44,23 @@ async function getBook(n){
   state.books.set(n, b);
   return b;
 }
+
+async function ensureTaranim(){
+  if(!state.taranim) state.taranim = await loadJSON('data/taranim.json');
+  return state.taranim;
+}
+async function ensureAgpeya(){
+  if(!state.agpeya) state.agpeya = await loadJSON('data/agpeya.json');
+  return state.agpeya;
+}
+function hymnFS(){ const v=parseInt(localStorage.getItem(FK)||'17',10); return isNaN(v)?17:Math.min(26,Math.max(13,v)); }
+function applyFS(){ document.documentElement.style.setProperty('--hymn-fs', hymnFS()+'px'); }
+function normAr(s){
+  return String(s).replace(/[\u064B-\u0652\u0640]/g,'')
+    .replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه')
+    .replace(/[^\u0621-\u064A0-9A-Za-z ]/g,' ').replace(/\s+/g,' ').trim();
+}
+function firstLetter(t){ const n=normAr(t); return n.charAt(0)||'#'; }
 
 /* ============ تسميات ============ */
 function refLabel(ref){
@@ -239,6 +257,114 @@ async function screenRead(m,d){
   document.getElementById('readBody').innerHTML = html;
 }
 
+/* ============ الترانيم + الأجبية ============ */
+async function screenTaranim(initialQ){
+  await ensureTaranim(); await ensureAgpeya();
+  applyFS();
+  const list = state.taranim;
+  let html = '';
+  let last = '';
+  list.forEach((h,i)=>{
+    const L = firstLetter(h.title);
+    if(L!==last){ html += `<div class="letter-h" data-l="${L}">${L}</div>`; last = L; }
+    html += `<a class="hrow" data-idx="${i}" data-t="${normAr(h.title)}" href="#/taranim/h/${encodeURIComponent(h.id)}">
+      <div class="n">${num(i+1)}</div>
+      <div class="t">${h.title}</div>
+      <div class="go"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></div></a>`;
+  });
+  $app.innerHTML = headerTop('ترانيم وألحان') + `
+  <div class="screen-h"><a class="back" href="#/">النهاردة</a></div>
+  <div class="tabs2">
+    <a href="#/agpeya">الأجبية</a>
+    <a class="act" href="#/taranim">الترانيم</a>
+  </div>
+  <div class="search">
+    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    <input id="q" type="search" placeholder="ابحث باسم الترنيمة" autocomplete="off">
+    <button class="clr" id="qclr" style="display:none" aria-label="مسح">×</button>
+  </div>
+  <div class="note" id="cnt">${num(list.length)} ترنيمة — كلها متاحة أوفلاين</div>
+  <section class="card pad" id="hlist">${html}</section>
+  <div class="empty" id="nores" style="display:none">مفيش ترنيمة بالاسم ده</div>`;
+  const inp = document.getElementById('q');
+  const clr = document.getElementById('qclr');
+  const filter = ()=>{
+    const q = normAr(inp.value);
+    clr.style.display = inp.value ? 'block' : 'none';
+    let shown = 0;
+    document.querySelectorAll('#hlist .hrow').forEach(r=>{
+      const ok = !q || r.dataset.t.includes(q);
+      r.style.display = ok ? '' : 'none';
+      if(ok) shown++;
+    });
+    document.querySelectorAll('#hlist .letter-h').forEach(hd=>{
+      let el = hd.nextElementSibling, any=false;
+      while(el && el.classList.contains('hrow')){ if(el.style.display!=='none'){ any=true; break; } el=el.nextElementSibling; }
+      hd.style.display = any ? '' : 'none';
+    });
+    const cnt = document.getElementById('cnt');
+    if(cnt) cnt.textContent = q ? (num(shown)+' نتيجة من '+num(list.length)) : (num(list.length)+' ترنيمة — كلها متاحة أوفلاين');
+    document.getElementById('nores').style.display = shown ? 'none' : 'block';
+  };
+  inp.addEventListener('input', filter);
+  clr.addEventListener('click', ()=>{ inp.value=''; filter(); inp.focus(); });
+  if(initialQ){ inp.value = initialQ; filter(); }
+}
+
+async function screenHymn(id){
+  await ensureTaranim(); applyFS();
+  const h = state.taranim.find(x=>x.id===id);
+  if(!h){ $app.innerHTML = headerTop('ترانيم')+'<div class="card empty">الترنيمة مش موجودة</div>'; return; }
+  const body = h.verses.map(v=>`<div class="stanza">${v.map(l=>`<p>${l}</p>`).join('')}</div>`).join('');
+  $app.innerHTML = headerTop('ترانيم وألحان') + `
+  <div class="screen-h"><a class="back" href="#/taranim">القايمة</a></div>
+  <div class="hymn-head">
+    <h2>${h.title}</h2>
+    <div class="fsbtns"><button id="fsm" aria-label="تصغير الخط">أ-</button><button id="fsp" aria-label="تكبير الخط">أ+</button></div>
+  </div>
+  <section class="card hymn-body">${body}</section>
+  <div class="pager"><a href="#/taranim">كل الترانيم</a></div>`;
+  const setFS=(d)=>{ const v=Math.min(26,Math.max(13,hymnFS()+d)); localStorage.setItem(FK,String(v)); applyFS(); };
+  document.getElementById('fsm').onclick=()=>setFS(-1);
+  document.getElementById('fsp').onclick=()=>setFS(1);
+}
+
+async function screenAgpeya(){
+  await ensureAgpeya(); applyFS();
+  const ps = state.agpeya.prayers;
+  $app.innerHTML = headerTop('الأجبية') + `
+  <div class="screen-h"><a class="back" href="#/">النهاردة</a></div>
+  <div class="tabs2">
+    <a class="act" href="#/agpeya">الأجبية</a>
+    <a href="#/taranim">الترانيم</a>
+  </div>
+  <section class="card pad">
+    ${ps.map((p,i)=>`<a class="hrow" href="#/agpeya/${p.id}">
+      <div class="n">${num(i+1)}</div>
+      <div class="t">${p.title}<span class="count-pill">${num(p.sections.length)} أقسام</span></div>
+      <div class="go"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></div></a>`).join('')}
+  </section>`;
+}
+
+async function screenAgpeyaPrayer(id){
+  await ensureAgpeya(); applyFS();
+  const p = state.agpeya.prayers.find(x=>x.id===id);
+  if(!p){ $app.innerHTML = headerTop('الأجبية')+'<div class="card empty">الصلاة مش موجودة</div>'; return; }
+  const secs = p.sections.filter((s,i)=>!(i===0 && s.title.trim()===p.title.trim()));
+  const body = secs.map(s=>`<div class="agp-sec">${s.title?`<h3>${s.title}</h3>`:''}${s.lines.map(l=>`<p>${l}</p>`).join('')}</div>`).join('');
+  $app.innerHTML = headerTop('الأجبية') + `
+  <div class="screen-h"><a class="back" href="#/agpeya">الأجبية</a></div>
+  <div class="hymn-head">
+    <h2>${p.title}</h2>
+    <div class="fsbtns"><button id="fsm" aria-label="تصغير الخط">أ-</button><button id="fsp" aria-label="تكبير الخط">أ+</button></div>
+  </div>
+  <section class="card hymn-body">${body}</section>
+  <div class="pager"><a href="#/agpeya">كل الصلوات</a></div>`;
+  const setFS=(d)=>{ const v=Math.min(26,Math.max(13,hymnFS()+d)); localStorage.setItem(FK,String(v)); applyFS(); };
+  document.getElementById('fsm').onclick=()=>setFS(-1);
+  document.getElementById('fsp').onclick=()=>setFS(1);
+}
+
 /* ============ الراوتر ============ */
 function setNav(active){
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('act', a.dataset.nav===active));
@@ -256,6 +382,16 @@ async function route(){
       setNav('bible');
     }
     else if(p[0]==='read'){ await screenRead(p[1],p[2]); setNav('home'); }
+    else if(p[0]==='taranim'){
+      if(p[1]==='h' && p[2]) await screenHymn(decodeURIComponent(p[2]));
+      else if(p[1]==='s') await screenTaranim(decodeURIComponent(p[2]||''));
+      else await screenTaranim();
+      setNav('taranim');
+    }
+    else if(p[0]==='agpeya'){
+      if(p[1]) await screenAgpeyaPrayer(p[1]); else await screenAgpeya();
+      setNav('taranim');
+    }
     else { await screenHome(); setNav('home'); }
   }catch(e){
     $app.innerHTML = headerTop() + `<div class="card empty">حصلت مشكلة في التحميل.<br><small>${e.message}</small></div>`;

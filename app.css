@@ -131,3 +131,36 @@ body.booterr nav{display:none}
 .errbox h2{font-family:'Baloo Bhaijaan 2',system-ui,sans-serif;color:#2E4A6B;font-size:22px;margin:0 0 10px}
 .errbox p{margin:8px 0;color:#43506b;font-size:15px}
 .errbox code{display:inline-block;background:#f2f5fa;border:1px solid #dde5f0;border-radius:10px;padding:6px 10px;font-size:13px;color:#2E4A6B;margin:4px 0}
+
+/* ===== قسم الترانيم + الأجبية ===== */
+.tabs2{display:flex;gap:6px;background:#FFF3DE;border:1.6px solid #F3DFC0;border-radius:18px;padding:4px;margin:2px 0 10px}
+.tabs2 a{flex:1;text-align:center;padding:8px 6px;border-radius:14px;text-decoration:none;font-family:'Baloo',sans-serif;
+  font-size:12.5px;font-weight:700;color:#B08757}
+.tabs2 a.act{background:linear-gradient(165deg,var(--gold-l),var(--gold));color:#5C3200;box-shadow:0 3px 0 var(--gold-d)}
+.search{display:flex;align-items:center;gap:8px;background:#fff;border:1.6px solid #FFD9A6;border-radius:16px;padding:9px 12px;margin-bottom:10px}
+.search svg{width:16px;height:16px;stroke:#C09A6B;fill:none;stroke-width:2.2;stroke-linecap:round}
+.search input{flex:1;border:0;outline:0;background:transparent;font-family:inherit;font-size:13px;color:#3B2A1E;font-weight:600}
+.search input::placeholder{color:#C4AC90;font-weight:600}
+.search .clr{border:0;background:#FFF0D6;color:#B8762A;border-radius:50%;width:22px;height:22px;font-size:13px;line-height:1;cursor:pointer;font-weight:800}
+.letter-h{font-family:'Baloo',sans-serif;font-size:12px;color:#B8762A;background:#FFF6E4;border-radius:10px;
+  padding:3px 10px;display:inline-block;margin:10px 0 6px;font-weight:700}
+.hrow{display:flex;align-items:center;gap:8px;padding:9px 2px;border-top:1.5px dashed var(--line);text-decoration:none;color:inherit}
+.hrow:first-child{border-top:0}
+.hrow .n{width:24px;height:24px;border-radius:8px;background:#FFF0D6;color:#C8862A;font-size:9.5px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.hrow .t{flex:1;font-size:12.5px;font-weight:700;color:#3B2A1E;line-height:1.6}
+.hrow .go{width:18px;height:18px;border-radius:50%;background:#FFF6E4;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.hrow .go svg{width:9px;height:9px;stroke:#B98A4E;fill:none;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+.hymn-head{display:flex;align-items:flex-start;gap:8px;padding:6px 2px 2px}
+.hymn-head h2{font-family:'Baloo',sans-serif;font-size:17px;color:#7A3B18;line-height:1.4;flex:1}
+.fsbtns{display:flex;gap:5px;flex:0 0 auto}
+.fsbtns button{width:30px;height:30px;border-radius:11px;border:1.6px solid #FFD9A6;background:#fff;color:#B8762A;
+  font-family:'Baloo',sans-serif;font-weight:700;font-size:13px;cursor:pointer;line-height:1}
+.fsbtns button:active{transform:scale(.95)}
+.hymn-body{padding:6px 18px 18px}
+.hymn-body .stanza{margin-bottom:14px}
+.hymn-body .stanza p{font-size:var(--hymn-fs,17px);line-height:2.05;color:#33261A;font-weight:600;margin:0;text-align:right}
+.hymn-body .stanza p.refrain{color:#8A5E1E}
+.agp-sec{margin-bottom:16px}
+.agp-sec h3{font-family:'Baloo',sans-serif;font-size:13.5px;color:#B8762A;margin:0 0 6px}
+.agp-sec p{font-size:var(--hymn-fs,17px);line-height:2.05;color:#33261A;font-weight:600;margin:0 0 8px;text-align:justify;text-align-last:right}
+.count-pill{font-size:10px;font-weight:700;color:#A98D6E;margin-inline-start:6px}
