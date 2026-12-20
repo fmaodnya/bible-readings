@@ -1,8 +1,8 @@
-const CACHE = 'bible-plan-v1';
+const CACHE = 'bible-plan-v2';
 const SHELL = [
   './','index.html','app.css','app.js','manifest.webmanifest',
   'data/plan.json','data/manifest.json',
-  'assets/hero.webp','assets/sun.webp','assets/moon.webp','assets/icon-192.png','assets/icon-512.png','assets/icon-180.png',
+  'assets/hero.webp','assets/sun.webp','assets/moon.webp','assets/icon-192.png','assets/icon-512.png','assets/icon-180.png','assets/icon-maskable-512.png',
   'fonts/baloo.woff2','fonts/cairo.woff2'
 ];
 self.addEventListener('install', e=>{
