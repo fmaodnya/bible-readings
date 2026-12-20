@@ -1,4 +1,4 @@
-const CACHE = 'bible-plan-v3';
+const CACHE = 'bible-plan-v4';
 const SHELL = [
   './','index.html','app.css','app.js','manifest.webmanifest',
   'data/plan.json','data/manifest.json','data/taranim.json','data/agpeya.json',
