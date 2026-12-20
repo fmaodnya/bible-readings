@@ -1,0 +1,316 @@
+/* ============ إعدادات ============ */
+const CONFIG = {
+  // دمج قراءة ٢٩ فبراير مع ٢٨ في السنوات غير الكبيسة (قابل للتغيير — لسه محتاج تأكيد فادي)
+  MERGE_FEB29: true,
+  PREFETCH: true
+};
+const MONTHS_AR = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+const DAYS_AR = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+const MK = 'bibleplan.marks.v1';
+
+const state = { plan:null, manifest:null, books:new Map(), meta:new Map() };
+const $app = document.getElementById('app');
+
+/* ============ أدوات ============ */
+const num = s => String(s).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[+d]);
+const pad2 = n => String(n).padStart(2,'0');
+const isLeap = y => (y%4===0 && y%100!==0) || y%400===0;
+function today(){ const d=new Date(); return {y:d.getFullYear(), m:d.getMonth()+1, d:d.getDate(), wd:d.getDay()}; }
+function markKey(y,m,d){ return `${y}-${m}-${d}`; }
+function allMarks(){ try{ return JSON.parse(localStorage.getItem(MK)||'{}'); }catch(e){ return {}; } }
+function getMark(y,m,d){ const a=allMarks()[markKey(y,m,d)]||{}; return {m:!!a.m, n:!!a.n}; }
+function toggleMark(y,m,d,f){
+  const all=allMarks(); const k=markKey(y,m,d); const cur=all[k]||{};
+  cur[f]=!cur[f]; all[k]=cur; localStorage.setItem(MK, JSON.stringify(all)); return cur;
+}
+async function loadJSON(url){ const r=await fetch(url); if(!r.ok) throw new Error(url); return r.json(); }
+
+/* ============ بيانات ============ */
+async function ensureData(){
+  if(!state.plan){
+    const [plan, man] = await Promise.all([loadJSON('data/plan.json'), loadJSON('data/manifest.json')]);
+    state.plan = plan; state.manifest = man;
+    man.books.forEach(b => state.meta.set(b.n, b));
+  }
+}
+function monthOf(m){ return state.plan.months.find(x => x.m === +m); }
+function dayOf(m,d){ const mo=monthOf(m); return mo ? mo.days.find(x => x.d === +d) : null; }
+function bookMeta(n){ return state.meta.get(+n) || {name:'', n:+n}; }
+async function getBook(n){
+  n = +n;
+  if(state.books.has(n)) return state.books.get(n);
+  const b = await loadJSON(`data/books/${pad2(n)}.json`);
+  state.books.set(n, b);
+  return b;
+}
+
+/* ============ تسميات ============ */
+function refLabel(ref){
+  if(!ref || ref.error) return '—';
+  const name = bookMeta(ref.book).name;
+  if(ref.chapters) return name + ' ' + ref.chapters.map(num).join('، ');
+  if(ref.from !== undefined) return `${name} ${num(ref.chapter)}:${num(ref.from)}-${num(ref.to)}`;
+  if(ref.verse !== undefined) return `${name} ${num(ref.chapter)}:${num(ref.verse)}`;
+  return `${name} ${num(ref.chapter)}`;
+}
+function refLabelShort(ref){
+  if(!ref || ref.error) return '—';
+  const name = bookMeta(ref.book).name;
+  if(ref.chapters){
+    const c = ref.chapters;
+    if(c.length === 1) return `${name} ${num(c[0])}`;
+    return `${name} ${num(c[0])}، ${num(c[c.length-1])}`;
+  }
+  return refLabel(ref);
+}
+
+/* ============ بناء نص القراءة ============ */
+async function renderRef(ref, kind){
+  const book = await getBook(ref.book);
+  const name = book.name;
+  let html = `<div class="reading-sec"><div class="head"><span class="tag ${kind}">${kind==='ot'?'العهد القديم':'العهد الجديد'}</span><span class="bk2">${name}</span></div>`;
+  if(ref.chapters){
+    for(const c of ref.chapters){
+      const verses = book.ch[c-1] || [];
+      html += `<div class="chapter-h">${name} ${num(c)}</div>`;
+      html += verses.map((v,i)=>`<p class="verse"><span class="vn">${num(i+1)}</span>${v}</p>`).join('');
+    }
+  } else {
+    const verses = book.ch[ref.chapter-1] || [];
+    const from = (ref.from||1)-1, to = ref.to || verses.length;
+    html += `<div class="chapter-h">${name} ${num(ref.chapter)}${ref.from!==undefined?': '+num(ref.from)+'-'+num(ref.to):''}</div>`;
+    html += verses.slice(from,to).map((v,i)=>`<p class="verse"><span class="vn">${num(from+i+1)}</span>${v}</p>`).join('');
+  }
+  return html + '</div>';
+}
+
+/* ============ الشاشات ============ */
+function headerTop(sub){
+  const t = today();
+  const date = `${DAYS_AR[t.wd]} ${num(t.d)} ${MONTHS_AR[t.m-1]} ${num(t.y)}`;
+  const online = navigator.onLine;
+  return `<header class="top">
+    <div class="badge"><svg viewBox="0 0 32 32"><path d="M14.3 6h3.4v6.2H24v3.4h-6.3V26h-3.4V15.6H8v-3.4h6.3z" fill="#E8961A"/><path d="M14.3 6h1.4v6.2h-1.4z" fill="#FFE9A8"/></svg></div>
+    <div class="ht"><h1>${sub||'قراءات الكتاب المقدس'}</h1><p>${date}</p></div>
+    <div class="off"><span class="dot ${online?'':'offline'}"></span> ${online?'أوفلاين جاهز':'بدون نت'}</div>
+  </header>`;
+}
+
+function tickBtn(field, on, key){
+  const isM = field==='m';
+  return `<div class="tick ${on?'on':''}" data-tick="${field}" data-key="${key}" role="button" aria-pressed="${on}">
+    <span class="chk"><svg viewBox="0 0 24 24"><path d="M5 13l4 4 10-10"/></svg></span>
+    <img src="assets/${isM?'sun':'moon'}.webp" alt=""> ${isM?'باكر':'نوم'}</div>`;
+}
+
+async function screenHome(){
+  await ensureData();
+  const t = today();
+  const mo = monthOf(t.m);
+  const totalDays = (t.m===2 && !isLeap(t.y) && CONFIG.MERGE_FEB29) ? 28 : mo.days.length;
+  const day = dayOf(t.m, t.d) || mo.days[0];
+  const marks = getMark(t.y, t.m, day.d);
+  const merged = (t.m===2 && t.d===28 && !isLeap(t.y) && CONFIG.MERGE_FEB29) ? dayOf(2,29) : null;
+  const done = mo.days.filter(x => {
+    if(x.d===29 && t.m===2 && !isLeap(t.y) && CONFIG.MERGE_FEB29) return false;
+    const k = getMark(t.y, t.m, x.d);
+    return k.m && k.n;
+  }).length;
+  const pct = Math.round(done/totalDays*100);
+  const nextDays = [];
+  for(let i=1;i<=3;i++){
+    const dd = day.d+i;
+    if(dd <= mo.days.length) nextDays.push(dayOf(t.m, dd));
+  }
+  $app.innerHTML = headerTop() + `
+  <section class="card hero">
+    <div class="scene"><img src="assets/hero.webp" alt=""><div class="fade"></div></div>
+    <div class="hero-body">
+      <div class="titrow">
+        <div class="dayc"><b>${num(day.d)}</b><span>${MONTHS_AR[t.m-1]}</span></div>
+        <div><div class="t1">قراءة النهاردة</div>
+        <div class="t2">اليوم ${num(day.d)} من ${num(totalDays)}${merged?' · مدمج مع ٢٩ فبراير':''}</div></div>
+      </div>
+      <div class="reads">
+        <a class="read ot" href="#/read/${t.m}/${day.d}">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#3E7BB8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h6a2 2 0 0 1 2 2v11a2 2 0 0 0-2-2H4z"/><path d="M20 5.5h-6a2 2 0 0 0-2 2v11a2 2 0 0 1 2-2h6z"/></svg></div>
+          <div><div class="k">العهد القديم</div><div class="v">${refLabel(day.ot)}</div></div>
+          <div class="go"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></div></a>
+        <a class="read nt" href="#/read/${t.m}/${day.d}">
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#D98C12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15"/><path d="M7.5 9h9"/></svg></div>
+          <div><div class="k">العهد الجديد</div><div class="v">${refLabel(day.nt)}</div></div>
+          <div class="go"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></div></a>
+      </div>
+      <div class="ticks">${tickBtn('m',marks.m,markKey(t.y,t.m,day.d))}${tickBtn('n',marks.n,markKey(t.y,t.m,day.d))}</div>
+    </div>
+  </section>
+  <section class="card prog">
+    <div class="pt"><div class="a">تقدّم الشهر</div><div class="b"><b>${num(done)}</b> / ${num(totalDays)} يوم</div></div>
+    <div class="bar"><i style="width:${pct}%"></i></div>
+    <div class="pf"><span>خلصت <b>${num(pct)}٪</b></span><span>فاضل ${num(totalDays-done)} قراءة</span></div>
+  </section>
+  <section class="card next">
+    <h3>الأيام الجاية</h3>
+    ${nextDays.map(x=>`<a class="nrow" href="#/read/${t.m}/${x.d}"><div class="d">${num(x.d)}</div><div class="r">${refLabelShort(x.ot)} <span>·</span> ${refLabelShort(x.nt)}</div></a>`).join('') || '<div class="empty">آخر الشهر</div>'}
+  </section>`;
+}
+
+async function screenPlan(m){
+  await ensureData();
+  const t = today();
+  m = +(m || t.m);
+  const mo = monthOf(m);
+  const rows = mo.days.map(x=>{
+    const k = getMark(t.y, m, x.d);
+    const isToday = (t.m===m && t.d===x.d);
+    const leapOnly = (m===2 && x.d===29);
+    return `<a class="dayrow ${isToday?'today':''}" href="#/read/${m}/${x.d}">
+      <div class="dn">${num(x.d)}</div>
+      <div class="dd"><b>${refLabelShort(x.ot)}</b><span>${refLabelShort(x.nt)}${leapOnly?' · سنة كبيسة':''}</span></div>
+      <div class="mk"><i class="${k.m?'on':''}">${k.m?'✓':''}</i><i class="${k.n?'on':''}">${k.n?'✓':''}</i></div>
+    </a>`;
+  }).join('');
+  $app.innerHTML = headerTop('الجدول') + `
+  <div class="screen-h"><h2>جدول السنة</h2><a class="back" href="#/">النهاردة</a></div>
+  <div class="months">${state.plan.months.map(x=>`<a class="${x.m===m?'act':''}" href="#/plan/${x.m}">${x.name}</a>`).join('')}</div>
+  <section class="card pad">${rows}</section>`;
+}
+
+async function screenBibleBook(n){
+  await ensureData();
+  const b = bookMeta(n);
+  const chapters = Array.from({length:b.chapters},(_,i)=>i+1);
+  $app.innerHTML = headerTop('الكتاب المقدس') + `
+  <div class="screen-h"><h2>${b.name}</h2><a class="back" href="#/bible">كل الأسفار</a></div>
+  <section class="card pad"><div class="grid-ch">${chapters.map(c=>`<a class="ch" href="#/bible/${n}/${c}">${num(c)}</a>`).join('')}</div></section>`;
+}
+
+async function screenBibleChapter(n,c){
+  await ensureData();
+  const book = await getBook(n);
+  const verses = book.ch[c-1] || [];
+  $app.innerHTML = headerTop('الكتاب المقدس') + `
+  <div class="screen-h"><h2>${book.name} ${num(c)}</h2><a class="back" href="#/bible/${n}">الإصحاحات</a></div>
+  <section class="card pad">${verses.map((v,i)=>`<p class="verse"><span class="vn">${num(i+1)}</span>${v}</p>`).join('')}</section>
+  <div class="pager">
+    ${c>1?`<a href="#/bible/${n}/${c-1}">الإصحاح السابق</a>`:''}
+    ${c<book.ch.length?`<a href="#/bible/${n}/${+c+1}">الإصحاح التالي</a>`:''}
+  </div>`;
+}
+
+async function screenBible(){
+  await ensureData();
+  const books = state.manifest.books;
+  const ot = books.filter(b=>b.n<=39), nt = books.filter(b=>b.n>39);
+  $app.innerHTML = headerTop('الكتاب المقدس') + `
+  <div class="screen-h"><h2>الكتاب المقدس</h2><a class="back" href="#/">النهاردة</a></div>
+  <section class="card pad"><div class="h2s">العهد القديم</div>
+    <div class="grid-books">${ot.map(b=>`<a class="bk" href="#/bible/${b.n}">${b.name}<span>${num(b.chapters)} إصحاح</span></a>`).join('')}</div></section>
+  <section class="card pad"><div class="h2s">العهد الجديد</div>
+    <div class="grid-books">${nt.map(b=>`<a class="bk" href="#/bible/${b.n}">${b.name}<span>${num(b.chapters)} إصحاح</span></a>`).join('')}</div></section>`;
+}
+
+async function screenRead(m,d){
+  await ensureData();
+  const t = today();
+  m=+m; d=+d;
+  const day = dayOf(m,d);
+  if(!day){ $app.innerHTML = headerTop()+'<div class="empty">مفيش قراءة لليوم ده</div>'; return; }
+  const marks = getMark(t.y,m,d);
+  $app.innerHTML = headerTop('القراءة') + `
+  <div class="screen-h"><h2>${num(d)} ${MONTHS_AR[m-1]}</h2><a class="back" href="#/plan/${m}">الجدول</a></div>
+  <section class="card pad" id="readBody"><div class="loading"><span class="spin"></span> بنجهّز النص…</div></section>
+  <div class="card pad"><div class="ticks" style="margin-top:0">${tickBtn('m',marks.m,markKey(t.y,m,d))}${tickBtn('n',marks.n,markKey(t.y,m,d))}</div></div>
+  <div class="pager">
+    ${d>1?`<a href="#/read/${m}/${d-1}">اليوم السابق</a>`:''}
+    ${d<monthOf(m).days.length?`<a href="#/read/${m}/${d+1}">اليوم التالي</a>`:''}
+  </div>`;
+  let html = await renderRef(day.ot,'ot');
+  html += await renderRef(day.nt,'nt');
+  if(m===2 && d===28 && !isLeap(t.y) && CONFIG.MERGE_FEB29){
+    const d29 = dayOf(2,29);
+    if(d29){
+      html += `<div class="note">قراءة ٢٩ فبراير مدمجة مع النهاردة (السنة مش كبيسة)</div>`;
+      html += `<div class="h2s">قراءة ٢٩ فبراير</div>`;
+      html += await renderRef(d29.ot,'ot');
+      html += await renderRef(d29.nt,'nt');
+    }
+  }
+  document.getElementById('readBody').innerHTML = html;
+}
+
+/* ============ الراوتر ============ */
+function setNav(active){
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('act', a.dataset.nav===active));
+}
+async function route(){
+  const h = location.hash.replace(/^#/,'') || '/';
+  const p = h.split('/').filter(Boolean);
+  try{
+    if(p.length===0){ await screenHome(); setNav('home'); }
+    else if(p[0]==='plan'){ await screenPlan(p[1]); setNav('plan'); }
+    else if(p[0]==='bible'){
+      if(p[1] && p[2]) await screenBibleChapter(p[1],+p[2]);
+      else if(p[1]) await screenBibleBook(p[1]);
+      else await screenBible();
+      setNav('bible');
+    }
+    else if(p[0]==='read'){ await screenRead(p[1],p[2]); setNav('home'); }
+    else { await screenHome(); setNav('home'); }
+  }catch(e){
+    $app.innerHTML = headerTop() + `<div class="card empty">حصلت مشكلة في التحميل.<br><small>${e.message}</small></div>`;
+  }
+  window.scrollTo(0,0);
+}
+
+/* ============ التفاعل ============ */
+document.addEventListener('click', e=>{
+  const el = e.target.closest('[data-tick]');
+  if(!el) return;
+  const [y,m,d] = el.dataset.key.split('-').map(Number);
+  toggleMark(y,m,d,el.dataset.tick);
+  const st = getMark(y,m,d);
+  el.classList.toggle('on', !!st[el.dataset.tick]);
+  el.setAttribute('aria-pressed', !!st[el.dataset.tick]);
+  if(!location.hash || location.hash==='#/'){
+    const t=today(), mo=monthOf(t.m);
+    const totalDays=(t.m===2 && !isLeap(t.y) && CONFIG.MERGE_FEB29)?28:mo.days.length;
+    const done=mo.days.filter(x=>{ if(x.d===29&&t.m===2&&!isLeap(t.y)&&CONFIG.MERGE_FEB29) return false; const k=getMark(t.y,t.m,x.d); return k.m&&k.n; }).length;
+    const pct=Math.round(done/totalDays*100);
+    const bar=document.querySelector('.bar i'); if(bar) bar.style.width=pct+'%';
+    const pt=document.querySelector('.pt .b'); if(pt) pt.innerHTML=`<b>${num(done)}</b> / ${num(totalDays)} يوم`;
+    const pf=document.querySelector('.pf'); if(pf) pf.innerHTML=`<span>خلصت <b>${num(pct)}٪</b></span><span>فاضل ${num(totalDays-done)} قراءة</span>`;
+  }
+});
+
+window.addEventListener('hashchange', route);
+window.addEventListener('online', ()=>route());
+window.addEventListener('offline', ()=>route());
+
+/* ============ التشغيل ============ */
+async function boot(){
+  try{
+    await ensureData();
+  }catch(e){
+    document.body.classList.add('booterr');
+    document.getElementById('app').innerHTML =
+      '<div class="errbox"><svg class="err-ico" viewBox="0 0 24 24" fill="none" stroke="#F5A623" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h6a2 2 0 0 1 2 2v11a2 2 0 0 0-2-2H4z"/><path d="M20 5.5h-6a2 2 0 0 0-2 2v11a2 2 0 0 1 2-2h6z"/></svg>'+
+      '<h2>محتاج يفتح من لينك أو سيرفر</h2>'+
+      '<p>المتصفح منع التطبيق إنه يقرا ملفات النص وهو مفتوح بالدبل كليك من الجهاز.</p>'+
+      '<p>افتحه من لينك النشر (GitHub Pages) أو شغّله بأمر واحد في فولدر التطبيق:</p>'+
+      '<code dir="ltr">python3 -m http.server 8000</code>'+
+      '<p>وبعدين افتح <code dir="ltr">http://localhost:8000</code></p></div>';
+    return;
+  }
+  await route();
+  if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+    try{ await navigator.serviceWorker.register('sw.js'); }catch(e){}
+  }
+  if(CONFIG.PREFETCH){
+    (async()=>{
+      const list = state.manifest.books.map(b=>b.n).filter(n=>!state.books.has(n));
+      for(const n of list){ try{ await getBook(n); }catch(e){ break; } }
+    })();
+  }
+}
+boot();
