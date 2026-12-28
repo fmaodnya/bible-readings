@@ -137,6 +137,11 @@ body.booterr nav{display:none}
 .tabs2 a{flex:1;text-align:center;padding:8px 6px;border-radius:14px;text-decoration:none;font-family:'Baloo',sans-serif;
   font-size:12.5px;font-weight:700;color:#B08757}
 .tabs2 a.act{background:linear-gradient(165deg,var(--gold-l),var(--gold));color:#5C3200;box-shadow:0 3px 0 var(--gold-d)}
+
+.tabs3{display:flex;gap:6px;background:#FFF3DE;border:1.6px solid #F3DFC0;border-radius:18px;padding:4px;margin:2px 0 10px}
+.tabs3 a{flex:1;text-align:center;padding:8px 4px;border-radius:14px;text-decoration:none;font-family:'Baloo',sans-serif;
+  font-size:12px;font-weight:700;color:#B08757}
+.tabs3 a.act{background:linear-gradient(165deg,var(--gold-l),var(--gold));color:#5C3200;box-shadow:0 3px 0 var(--gold-d)}
 .search{display:flex;align-items:center;gap:8px;background:#fff;border:1.6px solid #FFD9A6;border-radius:16px;padding:9px 12px;margin-bottom:10px}
 .search svg{width:16px;height:16px;stroke:#C09A6B;fill:none;stroke-width:2.2;stroke-linecap:round}
 .search input{flex:1;border:0;outline:0;background:transparent;font-family:inherit;font-size:13px;color:#3B2A1E;font-weight:600}

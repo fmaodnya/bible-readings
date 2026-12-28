@@ -8,7 +8,7 @@ const MONTHS_AR = ['يناير','فبراير','مارس','أبريل','مايو
 const DAYS_AR = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 const MK = 'bibleplan.marks.v1';
 
-const state = { plan:null, manifest:null, books:new Map(), meta:new Map(), taranim:null, agpeya:null };
+const state = { plan:null, manifest:null, books:new Map(), meta:new Map(), taranim:null, agpeya:null, salawat:null };
 const FK='taranim.fs';
 const $app = document.getElementById('app');
 
@@ -52,6 +52,10 @@ async function ensureTaranim(){
 async function ensureAgpeya(){
   if(!state.agpeya) state.agpeya = await loadJSON('data/agpeya.json');
   return state.agpeya;
+}
+async function ensureSalawat(){
+  if(!state.salawat) state.salawat = await loadJSON('data/salawat.json');
+  return state.salawat;
 }
 function hymnFS(){ const v=parseInt(localStorage.getItem(FK)||'17',10); return isNaN(v)?17:Math.min(26,Math.max(13,v)); }
 function applyFS(){ document.documentElement.style.setProperty('--hymn-fs', hymnFS()+'px'); }
@@ -274,8 +278,9 @@ async function screenTaranim(initialQ){
   });
   $app.innerHTML = headerTop('ترانيم وألحان') + `
   <div class="screen-h"><a class="back" href="#/">النهاردة</a></div>
-  <div class="tabs2">
+  <div class="tabs3">
     <a href="#/agpeya">الأجبية</a>
+    <a href="#/salawat">صلوات</a>
     <a class="act" href="#/taranim">الترانيم</a>
   </div>
   <div class="search">
@@ -334,8 +339,9 @@ async function screenAgpeya(){
   const ps = state.agpeya.prayers;
   $app.innerHTML = headerTop('الأجبية') + `
   <div class="screen-h"><a class="back" href="#/">النهاردة</a></div>
-  <div class="tabs2">
+  <div class="tabs3">
     <a class="act" href="#/agpeya">الأجبية</a>
+    <a href="#/salawat">صلوات</a>
     <a href="#/taranim">الترانيم</a>
   </div>
   <section class="card pad">
@@ -360,6 +366,44 @@ async function screenAgpeyaPrayer(id){
   </div>
   <section class="card hymn-body">${body}</section>
   <div class="pager"><a href="#/agpeya">كل الصلوات</a></div>`;
+  const setFS=(d)=>{ const v=Math.min(26,Math.max(13,hymnFS()+d)); localStorage.setItem(FK,String(v)); applyFS(); };
+  document.getElementById('fsm').onclick=()=>setFS(-1);
+  document.getElementById('fsp').onclick=()=>setFS(1);
+}
+
+
+async function screenSalawat(){
+  await ensureSalawat(); applyFS();
+  const ps = state.salawat.prayers;
+  $app.innerHTML = headerTop('صلوات متنوعة') + `
+  <div class="screen-h"><a class="back" href="#/">النهاردة</a></div>
+  <div class="tabs3">
+    <a href="#/agpeya">الأجبية</a>
+    <a class="act" href="#/salawat">صلوات</a>
+    <a href="#/taranim">الترانيم</a>
+  </div>
+  <section class="card pad">
+    ${ps.map((p,i)=>`<a class="hrow" href="#/salawat/${p.id}">
+      <div class="n">${num(i+1)}</div>
+      <div class="t">${p.title}</div>
+      <div class="go"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></div></a>`).join('')}
+  </section>`;
+}
+
+async function screenSalawatPrayer(id){
+  await ensureSalawat(); applyFS();
+  const p = state.salawat.prayers.find(x=>x.id===id);
+  if(!p){ $app.innerHTML = headerTop('صلوات')+'<div class="card empty">الصلاة مش موجودة</div>'; return; }
+  const secs = p.sections.filter((s,i)=>!(i===0 && s.title.trim()===p.title.trim()));
+  const body = secs.map(s=>`<div class="agp-sec">${s.title?`<h3>${s.title}</h3>`:''}${s.lines.map(l=>`<p>${l}</p>`).join('')}</div>`).join('');
+  $app.innerHTML = headerTop('صلوات') + `
+  <div class="screen-h"><a class="back" href="#/salawat">صلوات</a></div>
+  <div class="hymn-head">
+    <h2>${p.title}</h2>
+    <div class="fsbtns"><button id="fsm" aria-label="تصغير الخط">أ-</button><button id="fsp" aria-label="تكبير الخط">أ+</button></div>
+  </div>
+  <section class="card hymn-body">${body}</section>
+  <div class="pager"><a href="#/salawat">كل الصلوات</a></div>`;
   const setFS=(d)=>{ const v=Math.min(26,Math.max(13,hymnFS()+d)); localStorage.setItem(FK,String(v)); applyFS(); };
   document.getElementById('fsm').onclick=()=>setFS(-1);
   document.getElementById('fsp').onclick=()=>setFS(1);
@@ -390,6 +434,10 @@ async function route(){
     }
     else if(p[0]==='agpeya'){
       if(p[1]) await screenAgpeyaPrayer(p[1]); else await screenAgpeya();
+      setNav('taranim');
+    }
+    else if(p[0]==='salawat'){
+      if(p[1]) await screenSalawatPrayer(decodeURIComponent(p[1])); else await screenSalawat();
       setNav('taranim');
     }
     else { await screenHome(); setNav('home'); }

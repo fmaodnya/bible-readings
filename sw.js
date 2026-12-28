@@ -1,7 +1,7 @@
-const CACHE = 'bible-plan-v6';
+const CACHE = 'bible-plan-v7';
 const SHELL = [
   './','index.html','app.css','app.js','manifest.webmanifest',
-  'data/plan.json','data/manifest.json','data/taranim.json','data/agpeya.json',
+  'data/plan.json','data/manifest.json','data/taranim.json','data/agpeya.json','data/salawat.json',
   'assets/hero.webp','assets/sun.webp','assets/moon.webp','assets/icon-192.png','assets/icon-512.png','assets/icon-180.png','assets/icon-maskable-512.png',
   'fonts/baloo.woff2','fonts/cairo.woff2'
 ];
