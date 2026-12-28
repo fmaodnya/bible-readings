@@ -12,6 +12,22 @@ const state = { plan:null, manifest:null, books:new Map(), meta:new Map(), taran
 const FK='taranim.fs';
 const $app = document.getElementById('app');
 
+
+/* ============ تحديث المحتوى ============ */
+async function hardRefresh(){
+  try{ const ks = await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); }catch(e){}
+  try{ const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r=>r.unregister())); }catch(e){}
+  const base = location.pathname + '?u=' + Date.now();
+  location.replace(base + (location.hash && location.hash!=='#/' ? location.hash : '#/taranim'));
+}
+document.addEventListener('click', e=>{
+  const b = e.target.closest('[data-upd]');
+  if(!b) return;
+  e.preventDefault();
+  b.textContent = 'بيحدّث…';
+  hardRefresh();
+});
+
 /* ============ أدوات ============ */
 const num = s => String(s).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[+d]);
 const pad2 = n => String(n).padStart(2,'0');
@@ -47,14 +63,15 @@ async function getBook(n){
 
 async function ensureTaranim(){
   if(state.taranim) return state.taranim;
-  try{
-    const idx = await loadJSON('data/taranim-index.json');
-    state.taranim = idx.hymns || [];
-  }catch(e){
-    state.taranimFull = await loadJSON('data/taranim.json');
-    state.taranim = state.taranimFull;
+  let lastErr=null;
+  for(const u of ['data/taranim-index.json','data/taranim-index.json?r='+Date.now(),'data/taranim.json']){
+    try{
+      const idx = await loadJSON(u);
+      const arr = idx.hymns || idx || [];
+      if(arr.length){ state.taranim = arr; return state.taranim; }
+    }catch(e){ lastErr=e; }
   }
-  return state.taranim;
+  throw lastErr || new Error('taranim-index');
 }
 async function hymnBody(id){
   const h = state.taranim.find(x=>x.id===id);
@@ -311,6 +328,7 @@ async function screenTaranim(initialQ){
     <button class="clr" id="qclr" style="display:none" aria-label="مسح">×</button>
   </div>
   <div class="note" id="cnt">${num(list.length)} ترنيمة — كلها متاحة أوفلاين</div>
+  ${list.length ? '' : '<div class="card pad"><p style="margin:0 0 10px">مفيش ترانيم محمّلة على الجهاز ده. اضغط تحديث عشان ينزّل القايمة من جديد.</p><button data-upd class="morebtn">تحديث المحتوى</button></div>'}
   <section class="card pad" id="hlist">${rows(LIMIT)}</section>
   <div class="more-wrap" id="morewrap" style="${list.length>LIMIT?'':'display:none'}"><button id="more" class="morebtn">عرض المزيد</button></div>
   <div class="empty" id="nores" style="display:none">مفيش ترنيمة بالاسم ده</div>`;
@@ -469,7 +487,7 @@ async function route(){
     }
     else { await screenHome(); setNav('home'); }
   }catch(e){
-    $app.innerHTML = headerTop() + `<div class="card empty">حصلت مشكلة في التحميل.<br><small>${e.message}</small></div>`;
+    $app.innerHTML = headerTop() + `<div class="card empty">حصلت مشكلة في التحميل.<br><small>${e.message}</small><br><br><button data-upd class="morebtn">تحديث المحتوى</button></div>`;
   }
   window.scrollTo(0,0);
 }
