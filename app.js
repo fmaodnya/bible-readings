@@ -285,16 +285,19 @@ async function screenTaranim(initialQ){
   await ensureTaranim(); await ensureAgpeya();
   applyFS();
   const list = state.taranim;
-  let html = '';
-  let last = '';
-  list.forEach((h,i)=>{
-    const L = firstLetter(h.title);
-    if(L!==last){ html += `<div class="letter-h" data-l="${L}">${L}</div>`; last = L; }
-    html += `<a class="hrow" data-idx="${i}" data-t="${normAr(h.title)}" href="#/taranim/h/${encodeURIComponent(h.id)}">
-      <div class="n">${num(i+1)}</div>
-      <div class="t">${h.title}</div>
-      <div class="go"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></div></a>`;
-  });
+  let LIMIT = 300;
+  const rows = (n)=>{
+    let html='', last='';
+    list.slice(0,n).forEach((h,i)=>{
+      const L = firstLetter(h.title);
+      if(L!==last){ html += `<div class="letter-h" data-l="${L}">${L}</div>`; last = L; }
+      html += `<a class="hrow" data-idx="${i}" data-t="${normAr(h.title)}" href="#/taranim/h/${encodeURIComponent(h.id)}">
+        <div class="n">${num(i+1)}</div>
+        <div class="t">${h.title}</div>
+        <div class="go"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></div></a>`;
+    });
+    return html;
+  };
   $app.innerHTML = headerTop('ترانيم وألحان') + `
   <div class="screen-h"><a class="backbtn" href="#/"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>رجوع للنهاردة</a></div>
   <div class="tabs3">
@@ -308,7 +311,8 @@ async function screenTaranim(initialQ){
     <button class="clr" id="qclr" style="display:none" aria-label="مسح">×</button>
   </div>
   <div class="note" id="cnt">${num(list.length)} ترنيمة — كلها متاحة أوفلاين</div>
-  <section class="card pad" id="hlist">${html}</section>
+  <section class="card pad" id="hlist">${rows(LIMIT)}</section>
+  <div class="more-wrap" id="morewrap" style="${list.length>LIMIT?'':'display:none'}"><button id="more" class="morebtn">عرض المزيد</button></div>
   <div class="empty" id="nores" style="display:none">مفيش ترنيمة بالاسم ده</div>`;
   const inp = document.getElementById('q');
   const clr = document.getElementById('qclr');
@@ -329,9 +333,13 @@ async function screenTaranim(initialQ){
     const cnt = document.getElementById('cnt');
     if(cnt) cnt.textContent = q ? (num(shown)+' نتيجة من '+num(list.length)) : (num(list.length)+' ترنيمة — كلها متاحة أوفلاين');
     document.getElementById('nores').style.display = shown ? 'none' : 'block';
+    const mw = document.getElementById('morewrap');
+    if(mw) mw.style.display = (LIMIT < list.length) ? '' : 'none';
   };
   inp.addEventListener('input', filter);
   clr.addEventListener('click', ()=>{ inp.value=''; filter(); inp.focus(); });
+  const more = document.getElementById('more');
+  if(more) more.onclick = ()=>{ LIMIT += 300; document.getElementById('hlist').innerHTML = rows(LIMIT); filter(); };
   if(initialQ){ inp.value = initialQ; filter(); }
 }
 

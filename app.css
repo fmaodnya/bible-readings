@@ -171,3 +171,6 @@ body.booterr nav{display:none}
 .agp-sec h3{font-family:'Baloo',sans-serif;font-size:13.5px;color:#B8762A;margin:0 0 6px}
 .agp-sec p{font-size:var(--hymn-fs,17px);line-height:2.05;color:#33261A;font-weight:600;margin:0 0 8px;text-align:justify;text-align-last:right}
 .count-pill{font-size:10px;font-weight:700;color:#A98D6E;margin-inline-start:6px}
+
+.more-wrap{display:flex;justify-content:center;padding:10px 0}
+.morebtn{background:linear-gradient(165deg,var(--gold-l),var(--gold));color:#5C3200;border:1.6px solid var(--gold-d);border-radius:20px;padding:9px 20px;font-family:'Baloo',sans-serif;font-weight:800;font-size:13px;box-shadow:0 2px 0 var(--gold-d)}
