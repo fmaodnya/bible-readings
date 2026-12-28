@@ -1,6 +1,6 @@
-const CACHE = 'readings-v22';
+const CACHE = 'readings-v23';
 const SHELL = [
-  './','index.html','app.css','app.js','manifest.webmanifest',
+  './','index.html','app.css?v=23','app.js?v=23','manifest.webmanifest',
   'data/plan.json','data/manifest.json','data/taranim-index.json','data/taranim-kw.json','data/agpeya.json','data/salawat.json',
   'assets/hero.webp','assets/sun.webp','assets/moon.webp','assets/icon-192.png','assets/icon-512.png','assets/icon-180.png','assets/icon-maskable-512.png',
   'fonts/baloo.woff2','fonts/cairo.woff2'
