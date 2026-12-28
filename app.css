@@ -174,3 +174,11 @@ body.booterr nav{display:none}
 
 .more-wrap{display:flex;justify-content:center;padding:10px 0}
 .morebtn{background:linear-gradient(165deg,var(--gold-l),var(--gold));color:#5C3200;border:1.6px solid var(--gold-d);border-radius:20px;padding:9px 20px;font-family:'Baloo',sans-serif;font-weight:800;font-size:13px;box-shadow:0 2px 0 var(--gold-d)}
+
+/* ===== سجل القراءة اليومي ===== */
+.readrow{margin-top:12px;display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.readbtn{appearance:none;border:1.5px solid #E9C877;background:#FFF9EC;color:#7A5410;font:inherit;font-weight:700;
+  border-radius:14px;padding:11px 14px;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
+.readbtn.on{background:#2E7D4F;border-color:#2E7D4F;color:#fff}
+.readbtn:active{transform:scale(.99)}
+.readmeta{font-size:12.5px;color:#9A7A3E;text-align:center}

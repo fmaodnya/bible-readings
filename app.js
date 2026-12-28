@@ -42,6 +42,35 @@ function toggleMark(y,m,d,f){
 }
 async function loadJSON(url){ const r=await fetch(url); if(!r.ok) throw new Error(url); return r.json(); }
 
+/* ============ سجل القراءة اليومي ============ */
+const RK='bibleplan.read.v1';
+function readLog(){ try{ return JSON.parse(localStorage.getItem(RK)||'{}'); }catch(e){ return {}; } }
+function readKeyOf(y,m,d){ return `${y}-${m}-${d}`; }
+function isReadToday(){ const t=today(); return !!readLog()[readKeyOf(t.y,t.m,t.d)]; }
+function toggleReadToday(){
+  const t=today(), l=readLog(), k=readKeyOf(t.y,t.m,t.d);
+  if(l[k]) delete l[k]; else l[k]=Date.now();
+  localStorage.setItem(RK, JSON.stringify(l));
+  return !!l[k];
+}
+function streakInfo(){
+  const l=readLog(), t=today();
+  const d=new Date(t.y, t.m-1, t.d);
+  if(!l[readKeyOf(t.y,t.m,t.d)]) d.setDate(d.getDate()-1);
+  let streak=0;
+  while(true){
+    const k=readKeyOf(d.getFullYear(), d.getMonth()+1, d.getDate());
+    if(l[k]){ streak++; d.setDate(d.getDate()-1); } else break;
+  }
+  const keys=Object.keys(l).sort();
+  return { streak, lastAny: keys.length? keys[keys.length-1] : null, total: keys.length };
+}
+function fmtDayKey(k){
+  const [y,m,d]=k.split('-').map(Number);
+  const dt=new Date(y, m-1, d);
+  return `${DAYS_AR[dt.getDay()]} ${num(d)} ${MONTHS_AR[m-1]}`;
+}
+
 /* ============ بيانات ============ */
 async function ensureData(){
   if(!state.plan){
@@ -200,6 +229,16 @@ async function screenHome(){
           <div class="go"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></div></a>
       </div>
       <div class="ticks">${tickBtn('m',marks.m,markKey(t.y,t.m,day.d))}${tickBtn('n',marks.n,markKey(t.y,t.m,day.d))}</div>
+      <div class="readrow">
+        <button class="readbtn ${isReadToday()?'on':''}" data-read="1">${isReadToday()?'✓ قريت النهاردة':'علّم إنك قريت النهاردة'}</button>
+        <div class="readmeta">${(function(){ const s=streakInfo();
+          if(!s.streak && !s.lastAny) return 'لسه مفيش قراية متسجلة';
+          const parts=[];
+          if(s.streak) parts.push(num(s.streak)+' يوم ورا بعض');
+          if(s.lastAny) parts.push('آخر قراية: '+fmtDayKey(s.lastAny));
+          return parts.join(' · ');
+        })()}</div>
+      </div>
     </div>
   </section>
   <section class="card prog">
@@ -508,6 +547,7 @@ async function route(){
       else await screenBible();
       setNav('bible');
     }
+    else if(p[0]==='today'){ await screenHome(); setNav('home'); }
     else if(p[0]==='read'){ await screenRead(p[1],p[2]); setNav('home'); }
     else if(p[0]==='taranim'){
       if(p[1]==='h' && p[2]) await screenHymn(decodeURIComponent(p[2]));
@@ -532,6 +572,8 @@ async function route(){
 
 /* ============ التفاعل ============ */
 document.addEventListener('click', e=>{
+  const rb = e.target.closest('[data-read]');
+  if(rb){ e.preventDefault(); toggleReadToday(); route(); return; }
   const el = e.target.closest('[data-tick]');
   if(!el) return;
   const [y,m,d] = el.dataset.key.split('-').map(Number);
