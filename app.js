@@ -303,62 +303,83 @@ async function screenTaranim(initialQ){
   applyFS();
   const list = state.taranim;
   let LIMIT = 300;
-  const rows = (n)=>{
+  list.forEach((h,i)=>{ h._n = i+1; });
+  const rows = (arr)=>{
     let html='', last='';
-    list.slice(0,n).forEach((h,i)=>{
+    arr.forEach(h=>{
       const L = firstLetter(h.title);
       if(L!==last){ html += `<div class="letter-h" data-l="${L}">${L}</div>`; last = L; }
-      html += `<a class="hrow" data-idx="${i}" data-t="${normAr(h.title)}" href="#/taranim/h/${encodeURIComponent(h.id)}">
-        <div class="n">${num(i+1)}</div>
+      html += `<a class="hrow" data-idx="${h._n}" data-t="${normAr(h.title)}" href="#/taranim/h/${encodeURIComponent(h.id)}">
+        <div class="n">${num(h._n)}</div>
         <div class="t">${h.title}</div>
         <div class="go"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></div></a>`;
     });
     return html;
   };
-  $app.innerHTML = headerTop('ترانيم وألحان') + `
-  <div class="screen-h"><a class="backbtn" href="#/"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>رجوع للنهاردة</a></div>
-  <div class="tabs3">
-    <a href="#/agpeya">الأجبية</a>
-    <a href="#/salawat">صلوات</a>
-    <a class="act" href="#/taranim">الترانيم</a>
-  </div>
-  <div class="search">
-    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-    <input id="q" type="search" placeholder="ابحث باسم الترنيمة" autocomplete="off">
-    <button class="clr" id="qclr" style="display:none" aria-label="مسح">×</button>
-  </div>
-  <div class="note" id="cnt">${num(list.length)} ترنيمة — كلها متاحة أوفلاين</div>
-  ${list.length ? '' : '<div class="card pad"><p style="margin:0 0 10px">مفيش ترانيم محمّلة على الجهاز ده. اضغط تحديث عشان ينزّل القايمة من جديد.</p><button data-upd class="morebtn">تحديث المحتوى</button></div>'}
-  <section class="card pad" id="hlist">${rows(LIMIT)}</section>
-  <div class="more-wrap" id="morewrap" style="${list.length>LIMIT?'':'display:none'}"><button id="more" class="morebtn">عرض المزيد</button></div>
-  <div class="empty" id="nores" style="display:none">مفيش ترنيمة بالاسم ده</div>`;
   const inp = document.getElementById('q');
   const clr = document.getElementById('qclr');
-  const filter = ()=>{
-    const q = normAr(inp.value);
-    clr.style.display = inp.value ? 'block' : 'none';
-    let shown = 0;
-    document.querySelectorAll('#hlist .hrow').forEach(r=>{
-      const ok = !q || r.dataset.t.includes(q);
-      r.style.display = ok ? '' : 'none';
-      if(ok) shown++;
-    });
-    document.querySelectorAll('#hlist .letter-h').forEach(hd=>{
-      let el = hd.nextElementSibling, any=false;
-      while(el && el.classList.contains('hrow')){ if(el.style.display!=='none'){ any=true; break; } el=el.nextElementSibling; }
-      hd.style.display = any ? '' : 'none';
-    });
-    const cnt = document.getElementById('cnt');
-    if(cnt) cnt.textContent = q ? (num(shown)+' نتيجة من '+num(list.length)) : (num(list.length)+' ترنيمة — كلها متاحة أوفلاين');
-    document.getElementById('nores').style.display = shown ? 'none' : 'block';
-    const mw = document.getElementById('morewrap');
-    if(mw) mw.style.display = (LIMIT < list.length) ? '' : 'none';
+  const cntEl = document.getElementById('cnt');
+  const listEl = document.getElementById('hlist');
+  const moreWrap = document.getElementById('morewrap');
+  const nores = document.getElementById('nores');
+  let KW = null;
+
+  const paint = (arr, label)=>{
+    listEl.innerHTML = rows(arr.slice(0,LIMIT));
+    moreWrap.style.display = arr.length > LIMIT ? '' : 'none';
+    cntEl.textContent = label;
   };
-  inp.addEventListener('input', filter);
-  clr.addEventListener('click', ()=>{ inp.value=''; filter(); inp.focus(); });
+
+  const runSearch = ()=>{
+    const raw = inp.value.trim();
+    clr.style.display = raw ? 'block' : 'none';
+    const q = normAr(raw);
+    if(!q){
+      LIMIT = 300;
+      paint(list, num(list.length)+' ترنيمة — كلها متاحة أوفلاين');
+      nores.style.display = 'none';
+      return;
+    }
+    const m = list.filter(h=>normAr(h.title).includes(q));
+    paint(m, num(m.length)+' نتيجة من '+num(list.length)+' ترنيمة');
+    if(m.length){ nores.style.display='none'; nores.innerHTML=''; }
+    else {
+      nores.style.display = 'block';
+      nores.innerHTML = 'مفيش ترنيمة بالاسم ده.<br><button id="bsearch" class="morebtn" style="margin-top:10px">دوّر كمان في كلمات الترانيم</button>';
+      const b = document.getElementById('bsearch');
+      if(b) b.onclick = ()=>bodySearch(q);
+    }
+  };
+
+  const bodySearch = async (q)=>{
+    const b = document.getElementById('bsearch');
+    if(b){ b.textContent = 'بيدوّر في الكلمات…'; b.disabled = true; }
+    try{
+      if(!KW){
+        const k = await loadJSON('data/taranim-kw.json');
+        KW = new Map(k.map(x=>[x[0], x[1]]));
+      }
+      const toks = q.split(' ').filter(Boolean);
+      const hits = [];
+      KW.forEach((s,i)=>{ if(toks.every(t=>s.includes(t)) && list[i]) hits.push(list[i]); });
+      if(hits.length){
+        paint(hits, num(hits.length)+' نتيجة من كلمات الترانيم');
+        nores.style.display = 'none';
+      }else{
+        nores.style.display = 'block';
+        nores.innerHTML = 'مفيش نتايج، لا في العناوين ولا في كلمات الترانيم.';
+      }
+    }catch(e){
+      nores.style.display = 'block';
+      nores.innerHTML = 'تعذّر تحميل فهرس الكلمات. جرّب تاني وأنت متصل.';
+    }
+  };
+
+  inp.addEventListener('input', runSearch);
+  clr.addEventListener('click', ()=>{ inp.value=''; runSearch(); inp.focus(); });
   const more = document.getElementById('more');
-  if(more) more.onclick = ()=>{ LIMIT += 300; document.getElementById('hlist').innerHTML = rows(LIMIT); filter(); };
-  if(initialQ){ inp.value = initialQ; filter(); }
+  if(more) more.onclick = ()=>{ LIMIT += 300; runSearch(); };
+  if(initialQ){ inp.value = initialQ; runSearch(); }
 }
 
 async function screenHymn(id){
