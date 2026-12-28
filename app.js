@@ -42,28 +42,48 @@ function toggleMark(y,m,d,f){
 }
 async function loadJSON(url){ const r=await fetch(url); if(!r.ok) throw new Error(url); return r.json(); }
 
-/* ============ سجل القراءة اليومي ============ */
-const RK='bibleplan.read.v1';
-function readLog(){ try{ return JSON.parse(localStorage.getItem(RK)||'{}'); }catch(e){ return {}; } }
+/* ============ علامات القراءة لكل قراية ============ */
+const RK='bibleplan.reads.v1';
+function readsLog(){ try{ return JSON.parse(localStorage.getItem(RK)||'{}'); }catch(e){ return {}; } }
 function readKeyOf(y,m,d){ return `${y}-${m}-${d}`; }
-function isReadToday(){ const t=today(); return !!readLog()[readKeyOf(t.y,t.m,t.d)]; }
-function toggleReadToday(){
-  const t=today(), l=readLog(), k=readKeyOf(t.y,t.m,t.d);
-  if(l[k]) delete l[k]; else l[k]=Date.now();
+function isReadField(key, field){ const l=readsLog(); return !!(l[key] && l[key][field]); }
+function toggleReadField(key, field){
+  const l=readsLog(); l[key]=l[key]||{};
+  if(l[key][field]) delete l[key][field]; else l[key][field]=1;
+  if(!Object.keys(l[key]).length) delete l[key];
   localStorage.setItem(RK, JSON.stringify(l));
-  return !!l[k];
+  return !!(l[key] && l[key][field]);
+}
+function dayFields(y,m,d){
+  const day = dayOf(m,d);
+  const f = [];
+  if(day){ f.push('ot','nt'); }
+  const t = today();
+  if(m===2 && d===28 && !isLeap(y) && CONFIG.MERGE_FEB29 && dayOf(2,29)) f.push('ot29','nt29');
+  return f;
+}
+function dayReadCount(y,m,d){
+  const f=dayFields(y,m,d), k=readKeyOf(y,m,d);
+  return { done: f.filter(x=>isReadField(k,x)).length, total: f.length };
+}
+function dayIsRead(y,m,d){
+  const c=dayReadCount(y,m,d);
+  return c.total>0 && c.done===c.total;
 }
 function streakInfo(){
-  const l=readLog(), t=today();
+  const t=today();
   const d=new Date(t.y, t.m-1, t.d);
-  if(!l[readKeyOf(t.y,t.m,t.d)]) d.setDate(d.getDate()-1);
+  if(!dayIsRead(d.getFullYear(), d.getMonth()+1, d.getDate())) d.setDate(d.getDate()-1);
   let streak=0;
   while(true){
-    const k=readKeyOf(d.getFullYear(), d.getMonth()+1, d.getDate());
-    if(l[k]){ streak++; d.setDate(d.getDate()-1); } else break;
+    const y=d.getFullYear(), m=d.getMonth()+1, dd=d.getDate();
+    if(m===2 && dd===29 && !isLeap(y)){ d.setDate(d.getDate()-1); continue; }
+    if(dayOf(m,dd) && dayIsRead(y,m,dd)){ streak++; d.setDate(d.getDate()-1); }
+    else break;
   }
-  const keys=Object.keys(l).sort();
-  return { streak, lastAny: keys.length? keys[keys.length-1] : null, total: keys.length };
+  const l=readsLog();
+  const done=Object.keys(l).filter(k=>{ const [y,m,dd]=k.split('-').map(Number); return dayIsRead(y,m,dd); }).sort();
+  return { streak, lastAny: done.length? done[done.length-1] : null, total: done.length };
 }
 function fmtDayKey(k){
   const [y,m,d]=k.split('-').map(Number);
@@ -220,24 +240,28 @@ async function screenHome(){
       </div>
       <div class="reads">
         <a class="read ot" href="#/read/${t.m}/${day.d}">
+          <span class="rchk ${isReadField(readKeyOf(t.y,t.m,day.d),'ot')?'on':''}" data-rread="ot" data-key="${readKeyOf(t.y,t.m,day.d)}" role="button" aria-pressed="${isReadField(readKeyOf(t.y,t.m,day.d),'ot')}" aria-label="علّم قراية العهد القديم">
+            <svg viewBox="0 0 24 24"><path d="M5 13l4 4 10-10"/></svg></span>
           <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#3E7BB8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h6a2 2 0 0 1 2 2v11a2 2 0 0 0-2-2H4z"/><path d="M20 5.5h-6a2 2 0 0 0-2 2v11a2 2 0 0 1 2-2h6z"/></svg></div>
           <div><div class="k">العهد القديم</div><div class="v">${refLabel(day.ot)}</div></div>
           <div class="go"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></div></a>
         <a class="read nt" href="#/read/${t.m}/${day.d}">
+          <span class="rchk ${isReadField(readKeyOf(t.y,t.m,day.d),'nt')?'on':''}" data-rread="nt" data-key="${readKeyOf(t.y,t.m,day.d)}" role="button" aria-pressed="${isReadField(readKeyOf(t.y,t.m,day.d),'nt')}" aria-label="علّم قراية العهد الجديد">
+            <svg viewBox="0 0 24 24"><path d="M5 13l4 4 10-10"/></svg></span>
           <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#D98C12" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15"/><path d="M7.5 9h9"/></svg></div>
           <div><div class="k">العهد الجديد</div><div class="v">${refLabel(day.nt)}</div></div>
           <div class="go"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></div></a>
       </div>
       <div class="ticks">${tickBtn('m',marks.m,markKey(t.y,t.m,day.d))}${tickBtn('n',marks.n,markKey(t.y,t.m,day.d))}</div>
       <div class="readrow">
-        <button class="readbtn ${isReadToday()?'on':''}" data-read="1">${isReadToday()?'✓ قريت النهاردة':'علّم إنك قريت النهاردة'}</button>
-        <div class="readmeta">${(function(){ const s=streakInfo();
-          if(!s.streak && !s.lastAny) return 'لسه مفيش قراية متسجلة';
-          const parts=[];
+        <div class="readmeta">${(function(){
+          const c=dayReadCount(t.y,t.m,day.d), s=streakInfo();
+          const parts=[num(c.done)+' من '+num(c.total)+' قرايات'];
           if(s.streak) parts.push(num(s.streak)+' يوم ورا بعض');
           if(s.lastAny) parts.push('آخر قراية: '+fmtDayKey(s.lastAny));
           return parts.join(' · ');
         })()}</div>
+      </div>
       </div>
     </div>
   </section>
@@ -572,8 +596,8 @@ async function route(){
 
 /* ============ التفاعل ============ */
 document.addEventListener('click', e=>{
-  const rb = e.target.closest('[data-read]');
-  if(rb){ e.preventDefault(); toggleReadToday(); route(); return; }
+  const rc = e.target.closest('[data-rread]');
+  if(rc){ e.preventDefault(); e.stopPropagation(); toggleReadField(rc.dataset.key, rc.dataset.rread); route(); return; }
   const el = e.target.closest('[data-tick]');
   if(!el) return;
   const [y,m,d] = el.dataset.key.split('-').map(Number);
