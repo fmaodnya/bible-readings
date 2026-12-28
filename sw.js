@@ -1,4 +1,4 @@
-const CACHE = 'readings-v18';
+const CACHE = 'readings-v19';
 const SHELL = [
   './','index.html','app.css','app.js','manifest.webmanifest',
   'data/plan.json','data/manifest.json','data/taranim-index.json','data/taranim/h-00.json','data/taranim/h-01.json','data/taranim/h-02.json','data/taranim/h-03.json','data/taranim/h-04.json','data/taranim/h-05.json','data/taranim/h-06.json','data/taranim/h-07.json','data/taranim/h-08.json','data/taranim/h-09.json','data/taranim/h-10.json','data/taranim/h-11.json','data/taranim/h-12.json','data/taranim/h-13.json','data/taranim/h-14.json','data/taranim/h-15.json','data/taranim/h-16.json','data/taranim/h-17.json','data/taranim/h-18.json','data/taranim/h-19.json','data/taranim/h-20.json','data/taranim/h-21.json','data/taranim/h-22.json','data/taranim/h-23.json','data/taranim/h-24.json','data/taranim/h-25.json','data/taranim/h-26.json','data/taranim/h-27.json','data/taranim/h-28.json','data/agpeya.json','data/salawat.json',
