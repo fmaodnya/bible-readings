@@ -277,7 +277,7 @@ async function screenTaranim(initialQ){
       <div class="go"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></div></a>`;
   });
   $app.innerHTML = headerTop('ترانيم وألحان') + `
-  <div class="screen-h"><a class="back" href="#/">النهاردة</a></div>
+  <div class="screen-h"><a class="backbtn" href="#/"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>رجوع للنهاردة</a></div>
   <div class="tabs3">
     <a href="#/agpeya">الأجبية</a>
     <a href="#/salawat">صلوات</a>
@@ -322,7 +322,7 @@ async function screenHymn(id){
   if(!h){ $app.innerHTML = headerTop('ترانيم')+'<div class="card empty">الترنيمة مش موجودة</div>'; return; }
   const body = h.verses.map(v=>`<div class="stanza">${v.map(l=>`<p>${l}</p>`).join('')}</div>`).join('');
   $app.innerHTML = headerTop('ترانيم وألحان') + `
-  <div class="screen-h"><a class="back" href="#/taranim">القايمة</a></div>
+  <div class="screen-h"><a class="backbtn" href="#/taranim"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>رجوع لقايمة الترانيم</a></div>
   <div class="hymn-head">
     <h2>${h.title}</h2>
     <div class="fsbtns"><button id="fsm" aria-label="تصغير الخط">أ-</button><button id="fsp" aria-label="تكبير الخط">أ+</button></div>
@@ -338,7 +338,7 @@ async function screenAgpeya(){
   await ensureAgpeya(); applyFS();
   const ps = state.agpeya.prayers;
   $app.innerHTML = headerTop('الأجبية') + `
-  <div class="screen-h"><a class="back" href="#/">النهاردة</a></div>
+  <div class="screen-h"><a class="backbtn" href="#/"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>رجوع للنهاردة</a></div>
   <div class="tabs3">
     <a class="act" href="#/agpeya">الأجبية</a>
     <a href="#/salawat">صلوات</a>
@@ -356,10 +356,10 @@ async function screenAgpeyaPrayer(id){
   await ensureAgpeya(); applyFS();
   const p = state.agpeya.prayers.find(x=>x.id===id);
   if(!p){ $app.innerHTML = headerTop('الأجبية')+'<div class="card empty">الصلاة مش موجودة</div>'; return; }
-  const secs = p.sections.filter((s,i)=>!(i===0 && s.title.trim()===p.title.trim()));
+  const secs = p.sections.map((s,i)=> (i===0 && s.title.trim()===p.title.trim()) ? Object.assign({},s,{title:''}) : s);
   const body = secs.map(s=>`<div class="agp-sec">${s.title?`<h3>${s.title}</h3>`:''}${s.lines.map(l=>`<p>${l}</p>`).join('')}</div>`).join('');
   $app.innerHTML = headerTop('الأجبية') + `
-  <div class="screen-h"><a class="back" href="#/agpeya">الأجبية</a></div>
+  <div class="screen-h"><a class="backbtn" href="#/agpeya"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>رجوع للأجبية</a></div>
   <div class="hymn-head">
     <h2>${p.title}</h2>
     <div class="fsbtns"><button id="fsm" aria-label="تصغير الخط">أ-</button><button id="fsp" aria-label="تكبير الخط">أ+</button></div>
@@ -376,7 +376,7 @@ async function screenSalawat(){
   await ensureSalawat(); applyFS();
   const ps = state.salawat.prayers;
   $app.innerHTML = headerTop('صلوات متنوعة') + `
-  <div class="screen-h"><a class="back" href="#/">النهاردة</a></div>
+  <div class="screen-h"><a class="backbtn" href="#/"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>رجوع للنهاردة</a></div>
   <div class="tabs3">
     <a href="#/agpeya">الأجبية</a>
     <a class="act" href="#/salawat">صلوات</a>
@@ -394,10 +394,10 @@ async function screenSalawatPrayer(id){
   await ensureSalawat(); applyFS();
   const p = state.salawat.prayers.find(x=>x.id===id);
   if(!p){ $app.innerHTML = headerTop('صلوات')+'<div class="card empty">الصلاة مش موجودة</div>'; return; }
-  const secs = p.sections.filter((s,i)=>!(i===0 && s.title.trim()===p.title.trim()));
+  const secs = p.sections.map((s,i)=> (i===0 && s.title.trim()===p.title.trim()) ? Object.assign({},s,{title:''}) : s);
   const body = secs.map(s=>`<div class="agp-sec">${s.title?`<h3>${s.title}</h3>`:''}${s.lines.map(l=>`<p>${l}</p>`).join('')}</div>`).join('');
   $app.innerHTML = headerTop('صلوات') + `
-  <div class="screen-h"><a class="back" href="#/salawat">صلوات</a></div>
+  <div class="screen-h"><a class="backbtn" href="#/salawat"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>رجوع للصلوات</a></div>
   <div class="hymn-head">
     <h2>${p.title}</h2>
     <div class="fsbtns"><button id="fsm" aria-label="تصغير الخط">أ-</button><button id="fsp" aria-label="تكبير الخط">أ+</button></div>

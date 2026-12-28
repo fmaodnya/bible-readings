@@ -86,6 +86,8 @@ nav a.act svg{stroke:#F0A31F}
 .screen-h{display:flex;align-items:center;gap:8px;padding:12px 4px 8px}
 .screen-h h2{font-family:'Baloo',sans-serif;font-size:18px;color:#7A3B18}
 .screen-h .back{margin-inline-start:auto;background:#fff;border:1.6px solid #FFD08A;color:#B8762A;font-size:11px;font-weight:700;padding:5px 11px;border-radius:20px;text-decoration:none}
+.backbtn{display:inline-flex;align-items:center;gap:6px;background:linear-gradient(165deg,var(--gold-l),var(--gold));color:#5C3200;border:1.6px solid var(--gold-d);font-family:'Baloo',sans-serif;font-weight:800;font-size:13px;padding:8px 14px;border-radius:22px;text-decoration:none;box-shadow:0 2px 0 var(--gold-d)}
+.backbtn svg{width:16px;height:16px;stroke:#5C3200;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .pad{padding:14px 16px}
 .h2s{font-family:'Baloo',sans-serif;font-size:15px;color:var(--navy);margin-bottom:8px}
 .months{display:flex;gap:7px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:none}
