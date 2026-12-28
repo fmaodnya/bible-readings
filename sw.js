@@ -1,4 +1,4 @@
-const CACHE = 'readings-v21';
+const CACHE = 'readings-v22';
 const SHELL = [
   './','index.html','app.css','app.js','manifest.webmanifest',
   'data/plan.json','data/manifest.json','data/taranim-index.json','data/taranim-kw.json','data/agpeya.json','data/salawat.json',

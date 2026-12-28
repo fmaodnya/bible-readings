@@ -316,6 +316,23 @@ async function screenTaranim(initialQ){
     });
     return html;
   };
+  $app.innerHTML = headerTop('ترانيم وألحان') + `
+  <div class="screen-h"><a class="backbtn" href="#/"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>رجوع للنهاردة</a></div>
+  <div class="tabs3">
+    <a href="#/agpeya">الأجبية</a>
+    <a href="#/salawat">صلوات</a>
+    <a class="act" href="#/taranim">الترانيم</a>
+  </div>
+  <div class="search">
+    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    <input id="q" type="search" placeholder="ابحث باسم الترنيمة أو بكلمة منها" autocomplete="off">
+    <button class="clr" id="qclr" style="display:none" aria-label="مسح">×</button>
+  </div>
+  <div class="note" id="cnt">${num(list.length)} ترنيمة — كلها متاحة أوفلاين</div>
+  ${list.length ? '' : '<div class="card pad"><p style="margin:0 0 10px">مفيش ترانيم محمّلة على الجهاز ده. اضغط تحديث عشان ينزّل القايمة من جديد.</p><button data-upd class="morebtn">تحديث المحتوى</button></div>'}
+  <section class="card pad" id="hlist">${rows(list.slice(0,LIMIT))}</section>
+  <div class="more-wrap" id="morewrap" style="${list.length>LIMIT?'':'display:none'}"><button id="more" class="morebtn">عرض المزيد</button></div>
+  <div class="empty" id="nores" style="display:none">مفيش ترنيمة بالاسم ده</div>`;
   const inp = document.getElementById('q');
   const clr = document.getElementById('qclr');
   const cntEl = document.getElementById('cnt');
