@@ -8,7 +8,7 @@ const MONTHS_AR = ['يناير','فبراير','مارس','أبريل','مايو
 const DAYS_AR = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 const MK = 'bibleplan.marks.v1';
 
-const state = { plan:null, manifest:null, books:new Map(), meta:new Map(), taranim:null, agpeya:null, salawat:null };
+const state = { plan:null, manifest:null, books:new Map(), meta:new Map(), taranim:null, taranimFull:null, bodies:new Map(), agpeya:null, salawat:null };
 const FK='taranim.fs';
 const $app = document.getElementById('app');
 
@@ -46,8 +46,27 @@ async function getBook(n){
 }
 
 async function ensureTaranim(){
-  if(!state.taranim) state.taranim = await loadJSON('data/taranim.json');
+  if(state.taranim) return state.taranim;
+  try{
+    const idx = await loadJSON('data/taranim-index.json');
+    state.taranim = idx.hymns || [];
+  }catch(e){
+    state.taranimFull = await loadJSON('data/taranim.json');
+    state.taranim = state.taranimFull;
+  }
   return state.taranim;
+}
+async function hymnBody(id){
+  const h = state.taranim.find(x=>x.id===id);
+  if(!h) return null;
+  if(h.verses) return h;
+  const f = h.f || 'h-00';
+  if(!state.bodies.has(f)){
+    try{ state.bodies.set(f, (await loadJSON(`data/taranim/${f}.json`)).hymns || []); }
+    catch(e){ state.bodies.set(f, []); }
+  }
+  const rec = (state.bodies.get(f)||[]).find(x=>x.id===id);
+  return rec ? {id, title:h.title, verses:rec.verses} : null;
 }
 async function ensureAgpeya(){
   if(!state.agpeya) state.agpeya = await loadJSON('data/agpeya.json');
@@ -318,7 +337,7 @@ async function screenTaranim(initialQ){
 
 async function screenHymn(id){
   await ensureTaranim(); applyFS();
-  const h = state.taranim.find(x=>x.id===id);
+  const h = await hymnBody(id);
   if(!h){ $app.innerHTML = headerTop('ترانيم')+'<div class="card empty">الترنيمة مش موجودة</div>'; return; }
   const body = h.verses.map(v=>`<div class="stanza">${v.map(l=>`<p>${l}</p>`).join('')}</div>`).join('');
   $app.innerHTML = headerTop('ترانيم وألحان') + `
