@@ -336,6 +336,11 @@ document.addEventListener('click', e=>{
   else if(a==='close'){ e.preventDefault(); DL.open = false; renderSheet(); }
 });
 
+/* ============ كريدت الإعداد على الغلاف ============ */
+function creditCover(){
+  return `<div class="ded ded-c"><svg class="x" viewBox="0 0 12 14" aria-hidden="true"><path d="M5.05 0h1.9v3.2h3.35v1.9H6.95V14h-1.9V5.1H1.7V3.2h3.35z"/></svg><span class="b">إعداد د. فادي موريس</span></div>`;
+}
+
 /* ============ الشاشات ============ */
 function headerTop(sub){
   const t = today();
@@ -376,7 +381,7 @@ async function screenHome(){
   }
   $app.innerHTML = headerTop() + `
   <section class="card hero">
-    <div class="scene"><img src="assets/hero.webp" alt=""><div class="fade"></div></div>
+    <div class="scene"><img src="assets/hero.webp" alt=""><div class="fade"></div>${creditCover()}</div>
     <div class="hero-body">
       <div class="titrow">
         <div class="dayc"><b>${num(day.d)}</b><span>${MONTHS_AR[t.m-1]}</span></div>
