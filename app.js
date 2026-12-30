@@ -2,7 +2,7 @@
 const CONFIG = {
   // دمج قراءة ٢٩ فبراير مع ٢٨ في السنوات غير الكبيسة (قابل للتغيير — لسه محتاج تأكيد فادي)
   MERGE_FEB29: true,
-  PREFETCH: true
+  PREFETCH: false
 };
 const MONTHS_AR = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const DAYS_AR = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
@@ -15,7 +15,9 @@ const $app = document.getElementById('app');
 
 /* ============ تحديث المحتوى ============ */
 async function hardRefresh(){
-  try{ const ks = await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); }catch(e){}
+  // أوفلاين: مفيش حاجة ننزّلها، فمسح الكاش هنا بيضيّع المحتوى المحفوظ على الفاضي
+  if(navigator.onLine === false){ location.reload(); return; }
+  try{ const ks = await caches.keys(); await Promise.all(ks.filter(k=>k.indexOf('readings-data')!==0).map(k=>caches.delete(k))); }catch(e){}
   try{ const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r=>r.unregister())); }catch(e){}
   const base = location.pathname + '?u=' + Date.now();
   location.replace(base + (location.hash && location.hash!=='#/' ? location.hash : '#/taranim'));
@@ -191,6 +193,149 @@ async function renderRef(ref, kind){
   return html + '</div>';
 }
 
+/* ============ المحتوى أوفلاين ============ */
+const DCACHE = 'readings-data';
+const DL = { state:'unknown', have:0, total:0, bytes:0, totalBytes:0, running:false, open:false, err:false };
+let DLM = null, dlStop = false;
+function dlStarted(){ try{ return localStorage.getItem('readings.dl')==='1'; }catch(e){ return false; } }
+function dlMarkStarted(){ try{ localStorage.setItem('readings.dl','1'); }catch(e){} }
+
+const ICON_DL = '<svg viewBox="0 0 24 24"><path d="M12 4v9"/><path d="M8.5 10.5L12 14l3.5-3.5"/><path d="M5.5 19h13"/></svg>';
+const ICON_OK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+const ICON_STOP = '<svg viewBox="0 0 24 24"><path d="M12 4v9"/><path d="M8.5 10.5L12 14l3.5-3.5"/><path d="M5.5 19h13"/></svg>';
+
+function mb(b){ return (b/1048576).toFixed(1); }
+function pct(){ return DL.total ? Math.round(DL.have/DL.total*100) : 0; }
+function dlRing(p){
+  const r = 7.2, c = 2*Math.PI*r;
+  return `<svg class="ring" viewBox="0 0 20 20"><circle class="bg" cx="10" cy="10" r="${r}"/><circle class="fg" cx="10" cy="10" r="${r}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c*(1-p/100)).toFixed(1)}"/></svg>`;
+}
+function dlClass(){
+  if(DL.running) return 'run';
+  if(DL.state==='done') return 'done';
+  if(DL.state==='partial' || DL.err) return 'part';
+  return '';
+}
+function dlBtnHTML(){
+  if(DL.running) return dlRing(pct()) + `<span>${num(pct())}٪</span>`;
+  if(DL.state==='done') return ICON_OK + '<span>متخزن</span>';
+  if(DL.state==='partial' || DL.err) return ICON_DL + '<span>كمّل</span>';
+  return ICON_DL + '<span>نزّل</span>';
+}
+function dlBtnUpdate(){
+  const b = document.getElementById('dlbtn');
+  if(!b) return;
+  b.className = 'off dlbtn ' + dlClass();
+  b.innerHTML = dlBtnHTML();
+}
+
+async function dlManifest(){ if(!DLM) DLM = await loadJSON('data/offline-manifest.json'); return DLM; }
+
+async function dlMeasure(){
+  try{
+    const m = await dlManifest();
+    const c = await caches.open(DCACHE);
+    const keys = new Set((await c.keys()).map(r=>new URL(r.url).pathname));
+    let have = 0, bytes = 0;
+    m.files.forEach(f=>{ if(keys.has(new URL(f.u, location.href).pathname)){ have++; bytes += f.s; } });
+    DL.have = have; DL.total = m.files.length; DL.bytes = bytes; DL.totalBytes = m.total;
+    if(!DL.running) DL.state = have===DL.total ? 'done' : (dlStarted() ? 'partial' : 'idle');
+  }catch(e){ if(!DL.running) DL.state = 'unknown'; }
+  dlBtnUpdate();
+  if(DL.open) renderSheet();
+  return DL;
+}
+
+async function dlRun(){
+  if(DL.running) return;
+  if(navigator.onLine === false){ DL.err = true; renderSheet(); return; }
+  DL.running = true; dlStop = false; DL.err = false; dlMarkStarted();
+  dlBtnUpdate(); renderSheet();
+  const m = await dlManifest();
+  const c = await caches.open(DCACHE);
+  const keys = new Set((await c.keys()).map(r=>new URL(r.url).pathname));
+  let since = 0;
+  for(const f of m.files){
+    if(dlStop) break;
+    const abs = new URL(f.u, location.href);
+    if(keys.has(abs.pathname)) continue;
+    try{
+      const res = await fetch(abs.href, {cache:'reload'});
+      if(!res.ok) throw new Error('HTTP ' + res.status);
+      await c.put(new Request(abs.href), res.clone());
+      keys.add(abs.pathname); DL.have++; DL.bytes += f.s;
+    }catch(e){ DL.err = true; break; }
+    if(++since % 2 === 0){ dlBtnUpdate(); renderSheet(); }
+  }
+  DL.running = false;
+  DL.state = (DL.have===m.files.length) ? 'done' : (DL.err ? 'partial' : 'partial');
+  dlBtnUpdate(); renderSheet();
+}
+
+function sheetHTML(){
+  const p = pct();
+  const size = mb(DL.totalBytes);
+  const total = DL.total;
+  let head, body, acts;
+  if(DL.running){
+    head = `بينزّل… ${num(p)}٪`;
+    body = `<div class="bar"><i style="width:${p}%"></i></div>
+      <div class="pf"><span>${num(DL.have)} من ${num(total)} ملف</span><span>${num(mb(DL.bytes))} من ${num(size)} ميجا</span></div>
+      <p class="hint">سيبه شغال لحد ما يخلص. لو قفلته، اللي نزل بيتحفظ ونكمل من عنده.</p>`;
+    acts = `<button class="btn-ghost wide" data-dl="stop">وقف النزول</button>`;
+  } else if(DL.state==='done'){
+    head = 'كله متخزن على الجهاز';
+    body = `<div class="dl-done">${ICON_OK}<span>${num(size)} ميجا</span><span class="sep"></span><span>${num(total)} ملف</span></div>
+      <p class="hint">البرنامج بيفتح كله من غير نت: القراءات والترانيم والأجبية.</p>`;
+    acts = `<button class="btn-main" data-dl="close">تمام</button>`;
+  } else if(DL.state==='partial' || DL.err){
+    head = `النزول وقف عند ${num(p)}٪`;
+    body = `<div class="bar"><i style="width:${p}%"></i></div>
+      <div class="pf"><span>${num(DL.have)} من ${num(total)} ملف</span><span>${num(mb(DL.bytes))} من ${num(size)} ميجا</span></div>
+      <p class="hint">اللي نزل محفوظ على الجهاز ومش هيضيع. كمّل وانت على واي فاي.</p>`;
+    acts = `<button class="btn-main" data-dl="start">كمّل النزول</button><button class="btn-ghost" data-dl="close">بعدين</button>`;
+  } else if(navigator.onLine === false){
+    head = 'محتاج نت مرة واحدة';
+    body = `<p>المحتوى لسه ما نزلش على الجهاز. نزّله وانت على واي فاي (حوالي ${num(size)} ميجا)، وبعد كده كل حاجة بتفتح من غير نت.</p>`;
+    acts = `<button class="btn-ghost" data-dl="close">تمام</button>`;
+  } else {
+    const left = mb(DL.totalBytes - DL.bytes);
+    const part = DL.have>0;
+    head = 'المحتوى أوفلاين';
+    body = `<p>${part ? 'فاضل ' + num(left) + ' ميجا من المحتوى' : 'المحتوى كله حوالي ' + num(size) + ' ميجا'}: الترانيم (${num(5779)}) والقراءات والأجبية.</p>
+      <p class="hint">نزّله مرة واحدة وانت على واي فاي، وبعد كده البرنامج يفتح كله من غير نت.</p>`;
+    acts = `<button class="btn-main" data-dl="start">نزّل دلوقتي</button><button class="btn-ghost" data-dl="close">مش دلوقتي</button>`;
+  }
+  return `<div class="sheet-bd" data-dl="close"></div>
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="sheet-grip"></div>
+      <h3>${head}</h3>
+      ${body}
+      <div class="acts">${acts}</div>
+    </div>`;
+}
+function renderSheet(){
+  let el = document.getElementById('dlsheet');
+  if(!DL.open){ if(el) el.remove(); return; }
+  if(!el){
+    el = document.createElement('div');
+    el.id = 'dlsheet'; el.className = 'sheet-wrap';
+    document.body.appendChild(el);
+  }
+  el.innerHTML = sheetHTML();
+}
+async function dlOpen(){ DL.open = true; renderSheet(); await dlMeasure(); renderSheet(); }
+
+document.addEventListener('click', e=>{
+  const b = e.target.closest('[data-dl]');
+  if(!b) return;
+  const a = b.dataset.dl;
+  if(a==='open'){ e.preventDefault(); dlOpen(); }
+  else if(a==='start'){ e.preventDefault(); dlRun(); }
+  else if(a==='stop'){ e.preventDefault(); dlStop = true; }
+  else if(a==='close'){ e.preventDefault(); DL.open = false; renderSheet(); }
+});
+
 /* ============ الشاشات ============ */
 function headerTop(sub){
   const t = today();
@@ -199,7 +344,7 @@ function headerTop(sub){
   return `<header class="top">
     <div class="badge"><svg viewBox="0 0 32 32"><path d="M14.3 6h3.4v6.2H24v3.4h-6.3V26h-3.4V15.6H8v-3.4h6.3z" fill="#E8961A"/><path d="M14.3 6h1.4v6.2h-1.4z" fill="#FFE9A8"/></svg></div>
     <div class="ht"><h1>${sub||'قراءات الكتاب المقدس'}</h1><p>${date}</p></div>
-    <div class="off"><span class="dot ${online?'':'offline'}"></span> ${online?'أوفلاين جاهز':'بدون نت'}</div>
+    <button class="off dlbtn ${dlClass()}" id="dlbtn" data-dl="open" aria-label="تنزيل المحتوى أوفلاين">${dlBtnHTML()}</button>
   </header>`;
 }
 
@@ -589,7 +734,14 @@ async function route(){
     }
     else { await screenHome(); setNav('home'); }
   }catch(e){
-    $app.innerHTML = headerTop() + `<div class="card empty">حصلت مشكلة في التحميل.<br><small>${e.message}</small><br><br><button data-upd class="morebtn">تحديث المحتوى</button></div>`;
+    if(DL.have===0 && navigator.onLine===false){
+      $app.innerHTML = headerTop() + `<div class="card pad" style="text-align:center">
+        <p style="font-weight:800;color:#7A3B18;margin-bottom:6px">المحتوى لسه ما نزلش على الجهاز</p>
+        <p style="font-size:12px;color:#6E5843;line-height:1.9">افتح وانت معاك واي فاي واضغط زرار «نزّل» اللي فوق، وبعدها كل حاجة هتفتح من غير نت.</p>
+        <button data-dl="open" class="btn-main" style="margin-top:10px">نزّل المحتوى</button></div>`;
+    } else {
+      $app.innerHTML = headerTop() + `<div class="card empty">حصلت مشكلة في التحميل.<br><small>${e.message}</small><br><br><button data-upd class="morebtn">تحديث المحتوى</button></div>`;
+    }
   }
   window.scrollTo(0,0);
 }
@@ -617,8 +769,8 @@ document.addEventListener('click', e=>{
 });
 
 window.addEventListener('hashchange', route);
-window.addEventListener('online', ()=>route());
-window.addEventListener('offline', ()=>route());
+window.addEventListener('online', ()=>{ route(); dlMeasure(); });
+window.addEventListener('offline', ()=>{ route(); dlMeasure(); });
 
 /* ============ التشغيل ============ */
 async function boot(){
@@ -636,8 +788,11 @@ async function boot(){
     return;
   }
   await route();
+  dlMeasure();
   if('serviceWorker' in navigator && location.protocol.startsWith('http')){
     try{ await navigator.serviceWorker.register('sw.js'); }catch(e){}
+    // نطلب من المتصفح يحافظ على المحتوى المنزّل ومايمسحهوش لوحده بعد فترة
+    try{ if(navigator.storage && navigator.storage.persist) await navigator.storage.persist(); }catch(e){}
   }
   if(CONFIG.PREFETCH){
     (async()=>{
@@ -646,4 +801,5 @@ async function boot(){
     })();
   }
 }
+
 boot();
